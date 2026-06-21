@@ -1,112 +1,304 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  StyleSheet,
+  TouchableOpacity,
+  Image,
+  Alert,
+  ScrollView,
+} from "react-native";
 
-import { Collapsible } from '@/components/ui/collapsible';
-import { ExternalLink } from '@/components/external-link';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Fonts } from '@/constants/theme';
+import { useState, useEffect } from "react";
+import * as ImagePicker from "expo-image-picker";
+import RNFS from 'react-native-fs';
 
-export default function TabTwoScreen() {
+const BASE_URL = "http://192.168.1.6:5000";
+
+export default function AddProducts() {
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState("");
+  const [image, setImage] = useState<any>(null);
+
+  const [products, setProducts] = useState<any[]>([]);
+  const [editingId, setEditingId] = useState<number | null>(null);
+
+  // Pick Image
+  const pickImage = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (!permission.granted) {
+      Alert.alert("Permission required", "Allow gallery access");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 1,
+    });
+
+    if (!result.canceled) {
+      setImage(result.assets[0]);
+    }
+  };
+
+  // Fetch Products
+  const fetchProducts = async () => {
+    try {
+      const res = await fetch(`${BASE_URL}/products`);
+      const data = await res.json();
+      setProducts(data);
+    } catch (err) {
+      console.log(err);
+    }
+  };
+
+  useEffect(() => {
+    fetchProducts();
+  }, []);
+
+  // Add / Update Product
+  const uploadProduct = async () => {
+    if (!name || !price || (!image && !editingId)) {
+      Alert.alert("Error", "All fields are required");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("name", name);
+    formData.append("price", price);
+
+    if (image) {
+      formData.append("image", {
+        uri: image.uri,
+        name: "product.jpg",
+        type: "image/jpeg",
+      } as any);
+    }
+
+    try {
+      const url = editingId
+        ? `${BASE_URL}/product/${editingId}`
+        : `${BASE_URL}/add-product`;
+
+      const method = editingId ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        body: formData,
+      });
+
+      const data = await res.json();
+
+      Alert.alert("Success", data.message);
+
+      setName("");
+      setPrice("");
+      setImage(null);
+      setEditingId(null);
+
+      fetchProducts();
+    } catch (error) {
+      console.log(error);
+      Alert.alert("Error", "Upload failed");
+    }
+  };
+
+  //  Delete Product
+  const deleteProduct = (id: number) => {
+    Alert.alert("Confirm", "Delete this product?", [
+      { text: "Cancel" },
+      {
+        text: "Delete",
+        onPress: async () => {
+          await fetch(`${BASE_URL}/product/${id}`, {
+            method: "DELETE",
+          });
+          fetchProducts();
+        },
+      },
+    ]);
+  };
+
+  // Edit Product
+  const editProduct = (item: any) => {
+    setName(item.name);
+    setPrice(item.price.toString());
+    setImage(null);
+    setEditingId(item.id);
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#D0D0D0', dark: '#353636' }}
-      headerImage={
-        <IconSymbol
-          size={310}
-          color="#808080"
-          name="chevron.left.forwardslash.chevron.right"
-          style={styles.headerImage}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText
-          type="title"
-          style={{
-            fontFamily: Fonts.rounded,
-          }}>
-          Explore
-        </ThemedText>
-      </ThemedView>
-      <ThemedText>This app includes example code to help you get started.</ThemedText>
-      <Collapsible title="File-based routing">
-        <ThemedText>
-          This app has two screens:{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/explore.tsx</ThemedText>
-        </ThemedText>
-        <ThemedText>
-          The layout file in <ThemedText type="defaultSemiBold">app/(tabs)/_layout.tsx</ThemedText>{' '}
-          sets up the tab navigator.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/router/introduction">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Android, iOS, and web support">
-        <ThemedText>
-          You can open this project on Android, iOS, and the web. To open the web version, press{' '}
-          <ThemedText type="defaultSemiBold">w</ThemedText> in the terminal running this project.
-        </ThemedText>
-      </Collapsible>
-      <Collapsible title="Images">
-        <ThemedText>
-          For static images, you can use the <ThemedText type="defaultSemiBold">@2x</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">@3x</ThemedText> suffixes to provide files for
-          different screen densities
-        </ThemedText>
-        <Image
-          source={require('@/assets/images/react-logo.png')}
-          style={{ width: 100, height: 100, alignSelf: 'center' }}
-        />
-        <ExternalLink href="https://reactnative.dev/docs/images">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Light and dark mode components">
-        <ThemedText>
-          This template has light and dark mode support. The{' '}
-          <ThemedText type="defaultSemiBold">useColorScheme()</ThemedText> hook lets you inspect
-          what the user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Animations">
-        <ThemedText>
-          This template includes an example of an animated component. The{' '}
-          <ThemedText type="defaultSemiBold">components/HelloWave.tsx</ThemedText> component uses
-          the powerful{' '}
-          <ThemedText type="defaultSemiBold" style={{ fontFamily: Fonts.mono }}>
-            react-native-reanimated
-          </ThemedText>{' '}
-          library to create a waving hand animation.
-        </ThemedText>
-        {Platform.select({
-          ios: (
-            <ThemedText>
-              The <ThemedText type="defaultSemiBold">components/ParallaxScrollView.tsx</ThemedText>{' '}
-              component provides a parallax effect for the header image.
-            </ThemedText>
-          ),
-        })}
-      </Collapsible>
-    </ParallaxScrollView>
+    <ScrollView contentContainerStyle={styles.container}>
+      <Text style={styles.title}>
+        {editingId ? "Update Product" : "Add Product"}
+      </Text>
+
+      <TextInput
+        placeholder="Product Name"
+        value={name}
+        onChangeText={setName}
+        style={styles.input}
+      />
+
+      <TextInput
+        placeholder="Price"
+        value={price}
+        onChangeText={setPrice}
+        keyboardType="numeric"
+        style={styles.input}
+      />
+
+      <TouchableOpacity style={styles.imagePicker} onPress={pickImage}>
+        <Text>{image ? "Change Image" : "Pick Image"}</Text>
+      </TouchableOpacity>
+
+      {image && (
+        <Image source={{ uri: image.uri }} style={styles.preview} />
+      )}
+
+      <TouchableOpacity style={styles.button} onPress={uploadProduct}>
+        <Text style={styles.buttonText}>
+          {editingId ? "Update Product" : "Upload Product"}
+        </Text>
+      </TouchableOpacity>
+
+      {/* Product List */}
+      <Text style={styles.sectionTitle}>Products</Text>
+
+      {products.map((item) => (
+        <View key={item.id} style={styles.card}>
+          <Image
+            source={{
+              uri: `${BASE_URL}/uploads/${item.image}`,
+            }}
+            style={styles.cardImage}
+            onError={() =>
+              console.log("Image error:", `${BASE_URL}/uploads/${item.image}`)
+            }
+          />
+
+          <Text style={styles.cardTitle}>{item.name}</Text>
+          <Text style={styles.price}>₹ {item.price}</Text>
+
+          <View style={styles.actions}>
+            <TouchableOpacity
+              style={styles.editBtn}
+              onPress={() => editProduct(item)}
+            >
+              <Text>Edit</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.deleteBtn}
+              onPress={() => deleteProduct(item.id)}
+            >
+              <Text style={{ color: "#fff" }}>Delete</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ))}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  headerImage: {
-    color: '#808080',
-    bottom: -90,
-    left: -35,
-    position: 'absolute',
+  container: {
+    padding: 20,
+    backgroundColor: "#fff",
+    flexGrow: 1,
   },
-  titleContainer: {
-    flexDirection: 'row',
-    gap: 8,
+
+  title: {
+    fontSize: 22,
+    fontWeight: "bold",
+    marginBottom: 20,
+    textAlign: "center",
+  },
+
+  input: {
+    borderWidth: 1,
+    borderColor: "#ccc",
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 15,
+  },
+
+  imagePicker: {
+    backgroundColor: "#eee",
+    padding: 12,
+    borderRadius: 8,
+    alignItems: "center",
+    marginBottom: 10,
+  },
+
+  preview: {
+    width: "100%",
+    height: 250,
+    marginBottom: 15,
+    borderRadius: 10,
+  },
+
+  button: {
+    backgroundColor: "#28a745",
+    padding: 12,
+    borderRadius: 8,
+    alignItems: "center",
+    marginBottom: 20,
+  },
+
+  buttonText: {
+    color: "#fff",
+    fontWeight: "bold",
+  },
+
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    marginBottom: 10,
+  },
+
+  card: {
+    borderWidth: 1,
+    borderColor: "#ddd",
+    padding: 10,
+    borderRadius: 10,
+    marginBottom: 15,
+  },
+
+  cardImage: {
+    width: "100%",
+    height: 120,
+    borderRadius: 8,
+  },
+
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: "bold",
+    marginTop: 5,
+  },
+
+  price: {
+    marginTop: 2,
+    fontSize: 14,
+  },
+
+  actions: {
+    flexDirection: "row",
+    marginTop: 10,
+  },
+
+  editBtn: {
+    backgroundColor: "#ffc107",
+    padding: 8,
+    marginRight: 10,
+    borderRadius: 5,
+  },
+
+  deleteBtn: {
+    backgroundColor: "#dc3545",
+    padding: 8,
+    borderRadius: 5,
+    marginLeft: 190,
   },
 });
