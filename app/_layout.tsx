@@ -9,6 +9,7 @@ export default function RootLayout() {
       <CartProvider>
         <SearchProvider>
           <Stack screenOptions={{ headerShown: false }} />
+          
         </SearchProvider>
       </CartProvider>
     </AuthProvider>
